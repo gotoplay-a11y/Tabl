@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Android PWA-додаток для швидкого заповнення, перегляду та редагування Google Таблиці через Google Apps Script.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Облік">
+  <title>Облік записів — Google Таблиця</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <line x1="3" y1="9" x2="21" y2="9"></line>
+            <line x1="9" y1="21" x2="9" y2="9"></line>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">Облік записів</h1>
+          <div class="brand-subtitle">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">Демо-режим</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Змінити тему" title="Змінити тему">
+          <svg id="themeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+        <button class="icon-btn" id="refreshBtn" type="button" aria-label="Оновити дані" title="Оновити дані">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- Records view -->
+      <section class="view active" id="view-records" aria-label="Список записів">
+        <div class="banner" id="demoBanner">
+          <div class="banner-copy">
+            <strong>Демо-дані.</strong> Додайте Web App URL з Google Apps Script, щоб синхронізуватися з таблицею.
+          </div>
+          <button class="banner-btn" id="goSettingsBtn" type="button">Підключити</button>
+        </div>
+
+        <div class="summary-strip" id="summaryStrip">
+          <div class="summary-tile">
+            <div class="summary-label">Записів</div>
+            <div class="summary-value" id="summaryCount">0</div>
+          </div>
+          <div class="summary-tile">
+            <div class="summary-label" id="summarySumLabel">Загальна сума</div>
+            <div class="summary-value" id="summarySum">0</div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input class="search-input" id="searchInput" type="search" placeholder="Пошук по записах...">
+            <button class="clear-search" id="clearSearchBtn" type="button" aria-label="Очистити пошук">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+          <div class="chip-row" id="filterChips"></div>
+        </div>
+
+        <div class="records-list" id="recordsList"></div>
+      </section>
+
+      <!-- Add view -->
+      <section class="view" id="view-add" aria-label="Новий запис">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Новий запис</h2>
+            <span class="badge" id="activeSheetBadge">Аркуш: Дані</span>
+          </div>
+          <form class="form-grid" id="addForm">
+            <div id="addFormFields" class="form-grid"></div>
+            <div class="form-actions">
+              <button class="btn btn-primary btn-block" type="submit" id="addSubmitBtn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                Зберегти в таблицю
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Settings view -->
+      <section class="view" id="view-settings" aria-label="Налаштування">
+        <div class="panel install-card" id="installCard">
+          <div>
+            <h2 class="panel-title" style="font-size:15px;margin-bottom:2px;">Встановити на Android</h2>
+            <div class="field-hint">Додайте іконку на головний екран для швидкого запуску</div>
+          </div>
+          <button class="btn btn-primary" id="installBtn" type="button" style="min-height:40px;padding:0 14px;">Встановити</button>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title" style="margin-bottom:6px;">Підключення до Google Таблиці</h2>
+          <p class="panel-desc">Вставте URL розгорнутого веб-додатку Google Apps Script (закінчується на <code>/exec</code>).</p>
+          <form class="form-grid" id="settingsForm">
+            <div class="field">
+              <label for="scriptUrlInput">Web App URL</label>
+              <input class="input" id="scriptUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="sheetNameInput">Назва аркуша (необов'язково)</label>
+              <input class="input" id="sheetNameInput" type="text" placeholder="Дані">
+              <span class="field-hint">Якщо залишити порожнім — використовується аркуш з <code>Code.gs</code> або перший аркуш.</span>
+            </div>
+            <div class="field">
+              <label for="secretTokenInput">Секретний токен (необов'язково)</label>
+              <input class="input" id="secretTokenInput" type="password" placeholder="Лише якщо задали в Code.gs" autocomplete="off">
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" type="submit" id="saveSettingsBtn">Зберегти й підключити</button>
+              <button class="btn btn-secondary" type="button" id="useDemoBtn">Демо-режим</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title" style="margin-bottom:10px;">Як налаштувати за 2 хвилини</h2>
+          <ol class="steps-list">
+            <li>Відкрийте вашу Google Таблицю → <strong>Розширення → Apps Script</strong>.</li>
+            <li>Вставте код із файлу <code>Code.gs</code> та збережіть проєкт.</li>
+            <li>Натисніть <strong>Розгорнути → Нове розгортання → Веб-додаток</strong>.</li>
+            <li>Вкажіть доступ <strong>«Усі» (Anyone)</strong> і виконайте авторизацію.</li>
+            <li>Скопіюйте URL і вставте його в поле вище.</li>
+          </ol>
+          <a class="code-link" href="https://docs.google.com/spreadsheets/d/1Dh8kWokMfI__5QQOskXM3fZiZthwBQwzZvI5c_lMhLo/edit" target="_blank" rel="noopener noreferrer">
+            <span>Відкрити тестову Google Таблицю</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+          </a>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title" style="margin-bottom:10px;">Дані</h2>
+          <div class="setting-row">
+            <div>
+              <div style="font-weight:600;font-size:14px;">Експорт у CSV</div>
+              <div class="field-hint">Завантажити поточний список записів файлом</div>
+            </div>
+            <button class="btn btn-secondary" id="exportCsvBtn" type="button" style="min-height:40px;padding:0 14px;">CSV</button>
+          </div>
+          <div class="setting-row" id="resetDemoRow">
+            <div>
+              <div style="font-weight:600;font-size:14px;">Скинути демо-дані</div>
+              <div class="field-hint">Повернути початкові 5 тестових записів</div>
+            </div>
+            <button class="btn btn-secondary" id="resetDemoBtn" type="button" style="min-height:40px;padding:0 14px;">Скинути</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <button class="fab" id="fabAdd" type="button" aria-label="Додати запис" title="Додати запис">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    </button>
+
+    <nav class="bottom-nav" aria-label="Основна навігація">
+      <button class="nav-item active" data-view="records" type="button">
+        <span class="nav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="8" y1="6" x2="21" y2="6"></line>
+            <line x1="8" y1="12" x2="21" y2="12"></line>
+            <line x1="8" y1="18" x2="21" y2="18"></line>
+            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+          </svg>
+        </span>
+        Записи
+      </button>
+      <button class="nav-item" data-view="add" type="button">
+        <span class="nav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <line x1="12" y1="8" x2="12" y2="16"></line>
+            <line x1="8" y1="12" x2="16" y2="12"></line>
+          </svg>
+        </span>
+        Додати
+      </button>
+      <button class="nav-item" data-view="settings" type="button">
+        <span class="nav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </span>
+        Налаштування
+      </button>
+    </nav>
+  </div>
+
+  <!-- Edit modal -->
+  <div class="modal-backdrop" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="panel-header">
+        <h2 class="panel-title" id="editModalTitle">Редагувати запис</h2>
+        <button class="icon-btn" id="closeModalBtn" type="button" aria-label="Закрити">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <form class="form-grid" id="editForm">
+        <div id="editFormFields" class="form-grid"></div>
+        <div class="form-actions">
+          <button class="btn btn-danger" id="deleteRecordBtn" type="button">Видалити</button>
+          <button class="btn btn-primary" style="flex:1;" id="saveEditBtn" type="submit">Зберегти зміни</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
